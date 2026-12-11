@@ -1,6 +1,7 @@
 import os
 import csv
 import io
+import traceback
 import sqlite3
 from datetime import datetime, timedelta
 from werkzeug.utils import secure_filename
@@ -13,7 +14,9 @@ from werkzeug.security import generate_password_hash, check_password_hash
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-change-me-in-production")
 app.config['UPLOAD_FOLDER'] = 'static/uploads'
-os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+os.makedirs('static/uploads', exist_ok=True)
+os.makedirs('static/icons', exist_ok=True)
+os.makedirs('backups', exist_ok=True)
 
 login_manager = LoginManager(app)
 login_manager.login_view = "login"
@@ -37,6 +40,18 @@ AVATAR_GRADIENTS = [
     "linear-gradient(135deg, #BA68C8 0%, #00695C 100%)",
 ]
 
+# Показываем ошибку прямо на экране, если что-то падает
+@app.errorhandler(Exception)
+def handle_exception(e):
+    tb = traceback.format_exc()
+    return f"""
+    <div style="padding: 20px; font-family: sans-serif;">
+        <h1 style="color: red;">Произошла ошибка</h1>
+        <p>Пожалуйста, сделайте скриншот этого текста и отправьте разработчику:</p>
+        <pre style="background: #f4f4f4; padding: 15px; border-radius: 8px; overflow-x: auto; white-space: pre-wrap; font-size: 12px;">{tb}</pre>
+    </div>
+    """, 500
+
 @app.template_filter('initials')
 def initials_filter(name):
     if not name: return "?"
@@ -53,12 +68,9 @@ def avatar_gradient_filter(name):
 
 @app.template_filter('format_date')
 def format_date_filter(date_str):
-    """Приводит дату к виду ДД.ММ.ГГГГ. Принимает 12122004, 12.12.2004, 12-12-2004 и т.д."""
-    if not date_str:
-        return ""
+    if not date_str: return ""
     digits = ''.join(c for c in str(date_str) if c.isdigit())
-    if len(digits) == 8:
-        return f"{digits[0:2]}.{digits[2:4]}.{digits[4:8]}"
+    if len(digits) == 8: return f"{digits[0:2]}.{digits[2:4]}.{digits[4:8]}"
     return date_str
 
 def get_db():
@@ -70,59 +82,31 @@ def get_db():
 def init_db():
     with get_db() as conn:
         conn.executescript("""
-            CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('athlete', 'coach')), created_at TEXT DEFAULT CURRENT_TIMESTAMP);
-            CREATE TABLE IF NOT EXISTS athlete_profiles (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE, last_name TEXT NOT NULL, first_name TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS workouts (id INTEGER PRIMARY KEY AUTOINCREMENT, athlete_profile_id INTEGER NOT NULL REFERENCES athlete_profiles(id) ON DELETE CASCADE, date TEXT NOT NULL, style TEXT NOT NULL, comment TEXT DEFAULT '', distance_km REAL NOT NULL, duration_min REAL NOT NULL, coach_comment TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('athlete', 'coach')), last_name TEXT DEFAULT '', first_name TEXT DEFAULT '', middle_name TEXT DEFAULT '', birth_date TEXT DEFAULT '', photo TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE IF NOT EXISTS athlete_profiles (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE, last_name TEXT NOT NULL, first_name TEXT NOT NULL, middle_name TEXT DEFAULT '', birth_date TEXT DEFAULT '', specialization TEXT DEFAULT '', photo TEXT DEFAULT '');
+            CREATE TABLE IF NOT EXISTS workouts (id INTEGER PRIMARY KEY AUTOINCREMENT, athlete_profile_id INTEGER NOT NULL REFERENCES athlete_profiles(id) ON DELETE CASCADE, date TEXT NOT NULL, sport TEXT NOT NULL DEFAULT '', style TEXT NOT NULL, comment TEXT DEFAULT '', distance_km REAL NOT NULL, duration_min REAL NOT NULL, coach_comment TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
             CREATE TABLE IF NOT EXISTS goals (id INTEGER PRIMARY KEY AUTOINCREMENT, athlete_profile_id INTEGER UNIQUE NOT NULL REFERENCES athlete_profiles(id) ON DELETE CASCADE, target_km REAL NOT NULL, start_date TEXT NOT NULL, end_date TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS teams (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, coach_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
             CREATE TABLE IF NOT EXISTS team_members (team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE, athlete_profile_id INTEGER NOT NULL REFERENCES athlete_profiles(id) ON DELETE CASCADE, PRIMARY KEY (team_id, athlete_profile_id));
-            CREATE INDEX IF NOT EXISTS idx_workouts_athlete ON workouts(athlete_profile_id);
         """)
-        # Безопасная миграция для всех новых полей
-        try: conn.execute("ALTER TABLE users ADD COLUMN last_name TEXT DEFAULT ''")
-        except sqlite3.OperationalError: pass
-        try: conn.execute("ALTER TABLE users ADD COLUMN first_name TEXT DEFAULT ''")
-        except sqlite3.OperationalError: pass
-        try: conn.execute("ALTER TABLE users ADD COLUMN middle_name TEXT DEFAULT ''")
-        except sqlite3.OperationalError: pass
-        try: conn.execute("ALTER TABLE users ADD COLUMN birth_date TEXT DEFAULT ''")
-        except sqlite3.OperationalError: pass
-        try: conn.execute("ALTER TABLE users ADD COLUMN photo TEXT DEFAULT ''")
-        except sqlite3.OperationalError: pass
-        
-        try: conn.execute("ALTER TABLE athlete_profiles ADD COLUMN middle_name TEXT DEFAULT ''")
-        except sqlite3.OperationalError: pass
-        try: conn.execute("ALTER TABLE athlete_profiles ADD COLUMN birth_date TEXT DEFAULT ''")
-        except sqlite3.OperationalError: pass
-        try: conn.execute("ALTER TABLE athlete_profiles ADD COLUMN specialization TEXT DEFAULT ''")
-        except sqlite3.OperationalError: pass
-        try: conn.execute("ALTER TABLE athlete_profiles ADD COLUMN photo TEXT DEFAULT ''")
-        except sqlite3.OperationalError: pass
-        
-        try: conn.execute("ALTER TABLE workouts ADD COLUMN coach_comment TEXT DEFAULT ''")
-        except sqlite3.OperationalError: pass
-        try: conn.execute("ALTER TABLE workouts ADD COLUMN sport TEXT DEFAULT ''")
-        except sqlite3.OperationalError: pass
 
 class User(UserMixin):
     def __init__(self, id, email, role, name="", photo=""):
         self.id = id; self.email = email; self.role = role; self.name = name; self.photo = photo
 
 def _build_user(row):
-    name = ""
-    photo = ""
+    name = ""; photo = ""
     if row["role"] == "athlete":
         with get_db() as conn:
             p = conn.execute("SELECT last_name, first_name, middle_name, photo FROM athlete_profiles WHERE user_id = ?", (row["id"],)).fetchone()
-        if p: 
+        if p:
             name = f"{p['last_name']} {p['first_name']}".strip()
-            if p['middle_name']: name += f" {p['middle_name']}"
-            photo = p['photo']
+            if 'middle_name' in p.keys() and p['middle_name']: name += f" {p['middle_name']}"
+            if 'photo' in p.keys(): photo = p['photo']
     else:
-        name = f"{row['last_name']} {row['first_name']}".strip()
-        if row['middle_name']: name += f" {row['middle_name']}"
-        photo = row['photo']
-        
+        name = f"{row['last_name']} {row['first_name']}".strip() if 'last_name' in row.keys() else ""
+        if 'middle_name' in row.keys() and row['middle_name']: name += f" {row['middle_name']}"
+        if 'photo' in row.keys(): photo = row['photo']
     if not name: name = "Тренер" if row["role"] == "coach" else "Спортсмен"
     return User(row["id"], row["email"], row["role"], name, photo)
 
@@ -159,19 +143,17 @@ def register():
         last_name = request.form.get("last_name", "").strip()
         first_name = request.form.get("first_name", "").strip()
         middle_name = request.form.get("middle_name", "").strip()
-        birth_date_raw = request.form.get("birth_date", "").strip()
-        birth_date_digits = ''.join(c for c in birth_date_raw if c.isdigit())
-        if birth_date_digits:
-            if len(birth_date_digits) != 8:
-                errors.append("Дата рождения должна быть в формате ДД.ММ.ГГГГ")
-                birth_date = ""
-            else:
-                birth_date = f"{birth_date_digits[0:2]}.{birth_date_digits[2:4]}.{birth_date_digits[4:8]}"
-        else:
-            birth_date = ""
         specialization = request.form.get("specialization", "").strip()
 
-        errors = []
+        birth_date_raw = request.form.get("birth_date", "").strip()
+        birth_date_digits = ''.join(c for c in birth_date_raw if c.isdigit())
+        if birth_date_digits and len(birth_date_digits) != 8:
+            errors = ["Дата рождения должна быть в формате ДД.ММ.ГГГГ"]
+            birth_date = ""
+        else:
+            birth_date = f"{birth_date_digits[0:2]}.{birth_date_digits[2:4]}.{birth_date_digits[4:8]}" if birth_date_digits else ""
+            errors = []
+
         if not email or "@" not in email: errors.append("Введите корректный email")
         if len(password) < 6: errors.append("Пароль должен быть не короче 6 символов")
         if role not in ("athlete", "coach"): errors.append("Выберите роль")
@@ -180,10 +162,10 @@ def register():
         if not errors:
             try:
                 with get_db() as conn:
-                    cur = conn.execute("INSERT INTO users (email, password_hash, role, last_name, first_name, middle_name, birth_date) VALUES (?, ?, ?, ?, ?, ?, ?)", 
+                    cur = conn.execute("INSERT INTO users (email, password_hash, role, last_name, first_name, middle_name, birth_date) VALUES (?, ?, ?, ?, ?, ?, ?)",
                                        (email, generate_password_hash(password), role, last_name, first_name, middle_name, birth_date))
                     if role == "athlete":
-                        conn.execute("INSERT INTO athlete_profiles (user_id, last_name, first_name, middle_name, birth_date, specialization) VALUES (?, ?, ?, ?, ?, ?)", 
+                        conn.execute("INSERT INTO athlete_profiles (user_id, last_name, first_name, middle_name, birth_date, specialization) VALUES (?, ?, ?, ?, ?, ?)",
                                      (cur.lastrowid, last_name, first_name, middle_name, birth_date, specialization))
                     conn.commit()
                 flash("Регистрация успешна!")
@@ -208,17 +190,11 @@ def settings():
                 last_name = request.form.get("last_name", "").strip()
                 first_name = request.form.get("first_name", "").strip()
                 middle_name = request.form.get("middle_name", "").strip()
+                specialization = request.form.get("specialization", "").strip() if current_user.role == "athlete" else ""
                 birth_date_raw = request.form.get("birth_date", "").strip()
                 birth_date_digits = ''.join(c for c in birth_date_raw if c.isdigit())
-                if birth_date_digits and len(birth_date_digits) != 8:
-                    flash("Дата рождения должна быть в формате ДД.ММ.ГГГГ.")
-                    return redirect(url_for("settings"))
-                if birth_date_digits:
-                    birth_date = f"{birth_date_digits[0:2]}.{birth_date_digits[2:4]}.{birth_date_digits[4:8]}"
-                else:
-                    birth_date = ""
-                specialization = request.form.get("specialization", "").strip() if current_user.role == "athlete" else ""
-                
+                birth_date = f"{birth_date_digits[0:2]}.{birth_date_digits[2:4]}.{birth_date_digits[4:8]}" if birth_date_digits else ""
+
                 photo_path = None
                 if 'photo' in request.files:
                     file = request.files['photo']
@@ -239,7 +215,6 @@ def settings():
                         conn.execute("UPDATE users SET last_name=?, first_name=?, middle_name=?, birth_date=? WHERE id=?", (last_name, first_name, middle_name, birth_date, current_user.id))
                 conn.commit()
                 flash("Профиль обновлён!")
-                
             elif action == "password":
                 old_pass = request.form.get("old_password", "")
                 new_pass = request.form.get("new_password", "")
@@ -260,7 +235,6 @@ def settings():
             profile = conn.execute("SELECT * FROM athlete_profiles WHERE user_id=?", (current_user.id,)).fetchone()
         else:
             profile = conn.execute("SELECT * FROM users WHERE id=?", (current_user.id,)).fetchone()
-
     return render_template("settings.html", profile=profile, sports=SPORTS)
 
 @app.route("/dashboard")
@@ -272,51 +246,34 @@ def dashboard():
     chart_labels = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
     chart_values = [0.0] * 7
     teams = []
-
     today = datetime.now().date()
     monday = today - timedelta(days=today.weekday())
     sunday = monday + timedelta(days=6)
-
     with get_db() as conn:
         if current_user.role == "athlete":
             profile = conn.execute("SELECT id FROM athlete_profiles WHERE user_id = ?", (current_user.id,)).fetchone()
             if profile:
-                # Цели
                 goal = conn.execute("SELECT * FROM goals WHERE athlete_profile_id = ?", (profile["id"],)).fetchone()
                 if goal:
-                    row = conn.execute("SELECT SUM(distance_km) as total FROM workouts WHERE athlete_profile_id = ? AND date >= ? AND date <= ?",
-                                       (profile["id"], goal["start_date"], goal["end_date"])).fetchone()
+                    row = conn.execute("SELECT SUM(distance_km) as total FROM workouts WHERE athlete_profile_id = ? AND date >= ? AND date <= ?", (profile["id"], goal["start_date"], goal["end_date"])).fetchone()
                     current_km, target_km = row["total"] or 0, goal["target_km"]
                     percent = min(100, round((current_km / target_km) * 100, 1)) if target_km > 0 else 0
                     goal_info = {"target": target_km, "current": round(current_km, 1), "percent": percent, "start": goal["start_date"], "end": goal["end_date"]}
-
-                # Данные для столбчатой диаграммы (Текущая неделя)
-                rows = conn.execute("SELECT date, distance_km FROM workouts WHERE athlete_profile_id = ? AND date >= ? AND date <= ?",
-                                    (profile["id"], monday.strftime("%Y-%m-%d"), sunday.strftime("%Y-%m-%d"))).fetchall()
+                rows = conn.execute("SELECT date, distance_km FROM workouts WHERE athlete_profile_id = ? AND date >= ? AND date <= ?", (profile["id"], monday.strftime("%Y-%m-%d"), sunday.strftime("%Y-%m-%d"))).fetchall()
                 days_with_workout = set()
                 for r in rows:
                     d_idx = (datetime.strptime(r["date"], "%Y-%m-%d").date() - monday).days
                     if 0 <= d_idx < 7:
                         chart_values[d_idx] += r["distance_km"]
                         days_with_workout.add(r["date"])
-                
                 russian_days = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
                 for i in range(7):
                     d = monday + timedelta(days=i)
-                    week_days.append({
-                        "date": d.strftime("%Y-%m-%d"),
-                        "day_name": russian_days[i],
-                        "has_workout": d.strftime("%Y-%m-%d") in days_with_workout,
-                        "is_today": d == today,
-                    })
+                    week_days.append({"date": d.strftime("%Y-%m-%d"), "day_name": russian_days[i], "has_workout": d.strftime("%Y-%m-%d") in days_with_workout, "is_today": d == today})
         else:
-            # Для тренера получаем его команды для быстрого перехода
             teams = conn.execute("SELECT t.*, (SELECT COUNT(*) FROM team_members WHERE team_id=t.id) as members_count FROM teams t WHERE t.coach_id = ? ORDER BY t.name", (current_user.id,)).fetchall()
-
     chart_values = [round(v, 1) for v in chart_values]
-
-    return render_template("dashboard.html", info=info, goal=goal_info, week_days=week_days, 
-                           chart_labels=chart_labels, chart_values=chart_values, teams=teams)
+    return render_template("dashboard.html", info=info, goal=goal_info, week_days=week_days, chart_labels=chart_labels, chart_values=chart_values, teams=teams)
 
 @app.route("/goal", methods=["GET", "POST"])
 @login_required
@@ -349,7 +306,7 @@ def teams():
             return render_template("teams.html", teams=my_teams, mode="coach")
         else:
             profile = conn.execute("SELECT id FROM athlete_profiles WHERE user_id = ?", (current_user.id,)).fetchone()
-            my_teams = conn.execute("""SELECT t.*, u.email as coach_email, (SELECT COUNT(*) FROM team_members WHERE team_id=t.id) as members_count 
+            my_teams = conn.execute("""SELECT t.*, u.email as coach_email, (SELECT COUNT(*) FROM team_members WHERE team_id=t.id) as members_count
                 FROM teams t JOIN team_members tm ON tm.team_id = t.id JOIN users u ON t.coach_id = u.id WHERE tm.athlete_profile_id = ? ORDER BY t.name""", (profile["id"],)).fetchall()
             return render_template("teams.html", teams=my_teams, mode="athlete")
 
@@ -377,9 +334,8 @@ def team_detail(id):
             if not conn.execute("SELECT 1 FROM team_members WHERE team_id=? AND athlete_profile_id=?", (id, profile["id"])).fetchone():
                 return redirect(url_for("teams"))
         elif not is_owner: return redirect(url_for("teams"))
-        
-        members = conn.execute("""SELECT a.id, a.last_name, a.first_name, a.middle_name, a.specialization, a.photo, u.email 
-            FROM team_members tm JOIN athlete_profiles a ON tm.athlete_profile_id = a.id 
+        members = conn.execute("""SELECT a.id, a.last_name, a.first_name, a.middle_name, a.specialization, a.photo, u.email
+            FROM team_members tm JOIN athlete_profiles a ON tm.athlete_profile_id = a.id
             JOIN users u ON a.user_id = u.id WHERE tm.team_id = ? ORDER BY a.last_name""", (id,)).fetchall()
     return render_template("team_detail.html", team=team, members=members, is_owner=is_owner)
 
@@ -428,31 +384,21 @@ def athlete_profile(id):
         if not is_my:
             flash("Этот спортсмен не в вашей команде.")
             return redirect(url_for("teams"))
-        
         workouts = conn.execute("SELECT * FROM workouts WHERE athlete_profile_id = ? ORDER BY date DESC", (id,)).fetchall()
         goal = conn.execute("SELECT * FROM goals WHERE athlete_profile_id = ?", (id,)).fetchone()
         total_km = sum(w["distance_km"] for w in workouts)
         total_min = sum(w["duration_min"] for w in workouts)
-        
-        # Столбчатая диаграмма для профиля спортсмена
         today = datetime.now().date()
         monday = today - timedelta(days=today.weekday())
         sunday = monday + timedelta(days=6)
         chart_values = [0.0] * 7
-        
-        rows = conn.execute("SELECT date, distance_km FROM workouts WHERE athlete_profile_id = ? AND date >= ? AND date <= ?",
-                            (id, monday.strftime("%Y-%m-%d"), sunday.strftime("%Y-%m-%d"))).fetchall()
+        rows = conn.execute("SELECT date, distance_km FROM workouts WHERE athlete_profile_id = ? AND date >= ? AND date <= ?", (id, monday.strftime("%Y-%m-%d"), sunday.strftime("%Y-%m-%d"))).fetchall()
         for r in rows:
             d_idx = (datetime.strptime(r["date"], "%Y-%m-%d").date() - monday).days
-            if 0 <= d_idx < 7:
-                chart_values[d_idx] += r["distance_km"]
-
+            if 0 <= d_idx < 7: chart_values[d_idx] += r["distance_km"]
     chart_values = [round(v, 1) for v in chart_values]
     chart_labels = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
-
-    return render_template("athlete_profile.html", athlete=athlete, workouts=workouts, goal=goal, 
-                           total_km=round(total_km, 1), total_min=round(total_min),
-                           chart_labels=chart_labels, chart_values=chart_values)
+    return render_template("athlete_profile.html", athlete=athlete, workouts=workouts, goal=goal, total_km=round(total_km, 1), total_min=round(total_min), chart_labels=chart_labels, chart_values=chart_values)
 
 @app.route("/workouts")
 @login_required
@@ -469,22 +415,28 @@ def workouts():
 @login_required
 def add_workout():
     if current_user.role != "athlete": return redirect(url_for("workouts"))
-    with get_db() as conn:
-        profile = conn.execute("SELECT id FROM athlete_profiles WHERE user_id = ?", (current_user.id,)).fetchone()
     if request.method == "POST":
         try:
-            distance = float(request.form.get("distance_km", "0").replace(",", "."))
-            duration = float(request.form.get("duration_min", "0").replace(",", "."))
-        except ValueError:
-            flash("Неверный формат чисел.")
-            return render_template("workout_form.html", workout=None, sports=SPORTS, types_data=WORKOUT_TYPES_BY_SPORT, action="add")
-        sport = request.form.get("sport", "")
-        workout_type = request.form.get("workout_type", "")
-        with get_db() as conn:
-            conn.execute("INSERT INTO workouts (athlete_profile_id, date, sport, style, comment, distance_km, duration_min) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                         (profile["id"], request.form.get("date"), sport, workout_type, request.form.get("comment", "").strip(), distance, duration))
-            conn.commit()
-        flash("Тренировка добавлена!"); return redirect(url_for("workouts"))
+            with get_db() as conn:
+                profile = conn.execute("SELECT id FROM athlete_profiles WHERE user_id = ?", (current_user.id,)).fetchone()
+                if not profile:
+                    raise Exception("Профиль спортсмена не найден. Попробуйте выйти и зайти заново, или зарегистрироваться.")
+                
+                distance = float(request.form.get("distance_km", "0").replace(",", "."))
+                duration = float(request.form.get("duration_min", "0").replace(",", "."))
+                sport = request.form.get("sport", "")
+                workout_type = request.form.get("workout_type", "")
+                date_str = request.form.get("date")
+                comment = request.form.get("comment", "").strip()
+
+                conn.execute("INSERT INTO workouts (athlete_profile_id, date, sport, style, comment, distance_km, duration_min) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                             (profile["id"], date_str, sport, workout_type, comment, distance, duration))
+                conn.commit()
+            flash("Тренировка добавлена!")
+            return redirect(url_for("workouts"))
+        except Exception as e:
+            flash(f"ОШИБКА: {str(e)}")
+            
     return render_template("workout_form.html", workout=None, sports=SPORTS, types_data=WORKOUT_TYPES_BY_SPORT, action="add")
 
 @app.route("/workouts/<int:id>/edit", methods=["GET", "POST"])
@@ -517,8 +469,9 @@ def delete_workout(id):
     if current_user.role == "athlete":
         with get_db() as conn:
             profile = conn.execute("SELECT id FROM athlete_profiles WHERE user_id = ?", (current_user.id,)).fetchone()
-            conn.execute("DELETE FROM workouts WHERE id = ? AND athlete_profile_id = ?", (id, profile["id"]))
-            conn.commit(); flash("Удалено.")
+            if profile:
+                conn.execute("DELETE FROM workouts WHERE id = ? AND athlete_profile_id = ?", (id, profile["id"]))
+                conn.commit(); flash("Удалено.")
     return redirect(url_for("workouts"))
 
 @app.route("/workouts/<int:id>/review", methods=["POST"])
@@ -556,7 +509,6 @@ def stats():
 @login_required
 def export_csv():
     athlete_id = request.args.get("athlete_id", type=int)
-    
     with get_db() as conn:
         if current_user.role == "athlete":
             profile = conn.execute("SELECT id, last_name FROM athlete_profiles WHERE user_id=?", (current_user.id,)).fetchone()
@@ -570,58 +522,26 @@ def export_csv():
                 filename = f"workouts_{profile['last_name']}.csv" if profile else "workouts.csv"
             else:
                 filename = "workouts_my_team.csv"
-            
-            query = """SELECT w.*, a.last_name, a.first_name FROM workouts w 
-                       JOIN athlete_profiles a ON w.athlete_profile_id = a.id 
-                       JOIN team_members tm ON a.id = tm.athlete_profile_id 
-                       JOIN teams t ON tm.team_id = t.id 
+            query = """SELECT w.*, a.last_name, a.first_name FROM workouts w
+                       JOIN athlete_profiles a ON w.athlete_profile_id = a.id
+                       JOIN team_members tm ON a.id = tm.athlete_profile_id
+                       JOIN teams t ON tm.team_id = t.id
                        WHERE t.coach_id = ?"""
             params = [current_user.id]
             if athlete_id:
                 query += " AND a.id = ?"
                 params.append(athlete_id)
             query += " ORDER BY w.date DESC"
-        
         rows = conn.execute(query, params).fetchall()
-
     si = io.StringIO()
     cw = csv.writer(si, delimiter=';')
     cw.writerow(['Дата', 'Спортсмен', 'Вид спорта', 'Тренировка', 'Км', 'Мин', 'Комментарий', 'Оценка тренера'])
     for r in rows:
         cw.writerow([r['date'], f"{r['last_name']} {r['first_name']}", r['sport'], r['style'], r['distance_km'], r['duration_min'], r['comment'], r['coach_comment']])
-
-    return Response(
-        si.getvalue().encode('utf-8-sig'),
-        mimetype="text/csv",
-        headers={"Content-Disposition": f"attachment; filename={filename}"}
-    )
-
-# Создаем базу данных при запуске на сервере
-
-def ensure_schema():
-    with get_db() as conn:
-        cols = {r["name"] for r in conn.execute("PRAGMA table_info(workouts)")}
-        if "sport" not in cols:
-            try: conn.execute("ALTER TABLE workouts ADD COLUMN sport TEXT DEFAULT ''")
-            except sqlite3.OperationalError: pass
-        if "coach_comment" not in cols:
-            try: conn.execute("ALTER TABLE workouts ADD COLUMN coach_comment TEXT DEFAULT ''")
-            except sqlite3.OperationalError: pass
-        cols = {r["name"] for r in conn.execute("PRAGMA table_info(athlete_profiles)")}
-        for c in ["middle_name", "birth_date", "specialization", "photo"]:
-            if c not in cols:
-                try: conn.execute(f"ALTER TABLE athlete_profiles ADD COLUMN {c} TEXT DEFAULT ''")
-                except sqlite3.OperationalError: pass
-        cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)")}
-        for c in ["last_name", "first_name", "middle_name", "birth_date", "photo"]:
-            if c not in cols:
-                try: conn.execute(f"ALTER TABLE users ADD COLUMN {c} TEXT DEFAULT ''")
-                except sqlite3.OperationalError: pass
-        conn.commit()
+    return Response(si.getvalue().encode('utf-8-sig'), mimetype="text/csv", headers={"Content-Disposition": f"attachment; filename={filename}"})
 
 with app.app_context():
     init_db()
-    ensure_schema()
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5001, debug=True)
