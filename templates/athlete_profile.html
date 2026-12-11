@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Профиль: {{ athlete.last_name }}{% endblock %}
+{% block content %}
+<div class="dashboard">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <a href="{{ url_for('teams') }}" class="btn-icon">← К командам</a>
+        <a href="{{ url_for('export_csv', athlete_id=athlete.id) }}" class="btn" style="background: #1565C0;">📥 Экспорт в Excel</a>
+    </div>
+
+    <div class="profile-header">
+        {% if athlete.photo %}
+            <img src="{{ athlete.photo }}" class="avatar avatar-lg" style="object-fit: cover;">
+        {% else %}
+            <div class="avatar avatar-lg" style="background: {{ athlete.last_name ~ ' ' ~ athlete.first_name | avatar_gradient }}">
+                {{ athlete.last_name ~ ' ' ~ athlete.first_name | initials }}
+            </div>
+        {% endif %}
+        <div>
+            <h1 style="margin: 0;">{{ athlete.last_name }} {{ athlete.first_name }} {{ athlete.middle_name }}</h1>
+            <p style="color: #666; font-size: 14px; margin-top: 4px;">{{ athlete.email }}</p>
+            <p style="color: #888; font-size: 13px; margin-top: 2px;">
+               🎂 {{ athlete.birth_date | format_date or '—' }} | 🏆 {{ athlete.specialization or '—' }}
+            </p>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="card stat-card">
+            <div class="stat-label">Тренировок</div>
+            <div class="stat-value">{{ workouts|length }}</div>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label">Всего пройдено</div>
+            <div class="stat-value">{{ total_km }} <span>км</span></div>
+        </div>
+        <div class="card stat-card">
+            <div class="stat-label">Общее время</div>
+            <div class="stat-value">{{ total_min }} <span>мин</span></div>
+        </div>
+    </div>
+
+    <div class="card chart-card">
+        <h2>📊 Активность за неделю (км)</h2>
+        <div class="chart-container" style="height: 200px;">
+            <canvas id="weekChartAthlete"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>История тренировок</h2>
+        {% if workouts %}
+            <div class="table-wrap" style="margin-top: 8px;">
+                <table>
+                    <thead>
+                        <tr><th>Дата</th><th>Вид</th><th>Тренировка</th><th>Км</th><th>Мин</th><th>Отзыв тренера</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for w in workouts %}
+                        <tr>
+                            <td>{{ w.date }}</td>
+                            <td><span style="font-size: 12px; color: #666;">{{ w.sport or '—' }}</span></td>
+                            <td><strong>{{ w.style }}</strong></td>
+                            <td>{{ w.distance_km }}</td>
+                            <td>{{ w.duration_min }}</td>
+                            <td>
+                                <form method="post" action="{{ url_for('review_workout', id=w.id) }}" style="display: flex; gap: 5px;">
+                                    <input type="text" name="coach_comment" value="{{ w.coach_comment or '' }}" placeholder="Оценить..." style="padding: 4px; font-size: 12px; width: 100%; border: 1px solid #ccc; border-radius: 4px;">
+                                    <button type="submit" class="btn-icon" style="padding: 4px 8px;">💾</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p style="margin-top: 8px;">Нет тренировок.</p>
+        {% endif %}
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    new Chart(document.getElementById('weekChartAthlete'), {
+        type: 'bar',
+        data: {
+            labels: {{ chart_labels | tojson }},
+            datasets: [{
+                label: 'Км',
+                data: {{ chart_values | tojson }},
+                backgroundColor: '#009688',
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+</script>
+{% endblock %}

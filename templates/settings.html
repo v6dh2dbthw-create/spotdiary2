@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Настройки{% endblock %}
+{% block content %}
+<div class="dashboard">
+    <h1>⚙️ Настройки аккаунта</h1>
+
+    <div class="card">
+        <h2>Личные данные</h2>
+        <form method="post" enctype="multipart/form-data">
+            <input type="hidden" name="action" value="profile">
+            
+            <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px;">
+                {% if profile.photo %}
+                    <img src="{{ profile.photo }}" class="avatar avatar-lg" style="object-fit: cover;">
+                {% else %}
+                    <div class="avatar avatar-lg" style="background: {{ current_user.name | avatar_gradient }}">{{ current_user.name | initials }}</div>
+                {% endif %}
+                <div>
+                    <label style="margin-bottom: 0;">Загрузить фото
+                        <input type="file" name="photo" accept="image/*" style="margin-top: 5px;">
+                    </label>
+                </div>
+            </div>
+
+            <label>Фамилия <input type="text" name="last_name" required value="{{ profile.last_name }}"></label>
+            <label>Имя <input type="text" name="first_name" required value="{{ profile.first_name }}"></label>
+            <label>Отчество <input type="text" name="middle_name" value="{{ profile.middle_name or '' }}"></label>
+            <label>Дата рождения
+                <input type="text" name="birth_date" id="birth-date-settings"
+                       value="{{ profile.birth_date | format_date }}"
+                       placeholder="ДД.ММ.ГГГГ" maxlength="10"
+                       inputmode="numeric" autocomplete="off">
+            </label>
+            
+            {% if current_user.role == 'athlete' %}
+            <label>Вид спорта
+                <select name="specialization">
+                    <option value="">Выберите вид спорта</option>
+                    {% for sport in sports %}
+                        <option value="{{ sport }}" {% if profile.specialization == sport %}selected{% endif %}>{{ sport }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            {% endif %}
+            
+            <button type="submit" class="btn">Сохранить профиль</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Безопасность</h2>
+        <form method="post">
+            <input type="hidden" name="action" value="password">
+            <label>Текущий пароль <input type="password" name="old_password" required></label>
+            <label>Новый пароль (мин. 6 символов) <input type="password" name="new_password" required minlength="6"></label>
+            <button type="submit" class="btn" style="background: #1565C0;">Сменить пароль</button>
+        </form>
+    </div>
+</div>
+<script>
+// Маска даты в настройках
+const dateInputSettings = document.getElementById('birth-date-settings');
+if (dateInputSettings) {
+    dateInputSettings.addEventListener('input', function() {
+        let digits = this.value.replace(/\D/g, '').slice(0, 8);
+        let result = '';
+        if (digits.length >= 1) result = digits.slice(0, 2);
+        if (digits.length >= 3) result += '.' + digits.slice(2, 4);
+        if (digits.length >= 5) result += '.' + digits.slice(4, 8);
+        this.value = result;
+    });
+}
+</script>
+{% endblock %}

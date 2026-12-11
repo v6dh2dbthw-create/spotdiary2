@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>{% block title %}Спортивный дневник{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Дневник">
+    <meta name="theme-color" content="#8E24AA">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon.png') }}">
+</head>
+<body>
+    <header>
+        <a href="{{ url_for('dashboard') }}" class="logo">🎿 Дневник</a>
+        {% if current_user.is_authenticated %}
+            <nav>
+                <a href="{{ url_for('settings') }}" style="color: white; text-decoration: none; font-size: 18px;" title="Настройки">⚙️</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn">Выйти</a>
+            </nav>
+        {% endif %}
+    </header>
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            <div class="flashes">
+                {% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+    
+    <main>{% block content %}{% endblock %}</main>
+
+    {% if current_user.is_authenticated %}
+    <nav class="bottom-nav">
+        <a href="{{ url_for('dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}"><span class="nav-icon">🏠</span><span class="nav-label">Главная</span></a>
+        <a href="{{ url_for('workouts') }}" class="nav-item {% if request.endpoint in ['workouts', 'add_workout', 'edit_workout'] %}active{% endif %}"><span class="nav-icon">🎿</span><span class="nav-label">Тренировки</span></a>
+        <a href="{{ url_for('teams') }}" class="nav-item {% if request.endpoint in ['teams', 'team_detail'] %}active{% endif %}"><span class="nav-icon">👥</span><span class="nav-label">Команды</span></a>
+        <a href="{{ url_for('stats') }}" class="nav-item {% if request.endpoint == 'stats' %}active{% endif %}"><span class="nav-icon">📊</span><span class="nav-label">Статистика</span></a>
+    </nav>
+    {% endif %}
+</body>
+</html>

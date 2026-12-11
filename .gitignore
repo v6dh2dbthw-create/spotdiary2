@@ -1,0 +1,11 @@
+.venv/
+backups/
+static/uploads/
+__pycache__/
+*.pyc
+.DS_Store
+diary.db
+diary_mobile.db
+cloudflared
+cloudflared.tgz
+*.db
