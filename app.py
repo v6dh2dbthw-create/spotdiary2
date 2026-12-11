@@ -597,7 +597,31 @@ def export_csv():
     )
 
 # Создаем базу данных при запуске на сервере
-init_db()
+
+def ensure_schema():
+    with get_db() as conn:
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(workouts)")}
+        if "sport" not in cols:
+            try: conn.execute("ALTER TABLE workouts ADD COLUMN sport TEXT DEFAULT ''")
+            except sqlite3.OperationalError: pass
+        if "coach_comment" not in cols:
+            try: conn.execute("ALTER TABLE workouts ADD COLUMN coach_comment TEXT DEFAULT ''")
+            except sqlite3.OperationalError: pass
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(athlete_profiles)")}
+        for c in ["middle_name", "birth_date", "specialization", "photo"]:
+            if c not in cols:
+                try: conn.execute(f"ALTER TABLE athlete_profiles ADD COLUMN {c} TEXT DEFAULT ''")
+                except sqlite3.OperationalError: pass
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)")}
+        for c in ["last_name", "first_name", "middle_name", "birth_date", "photo"]:
+            if c not in cols:
+                try: conn.execute(f"ALTER TABLE users ADD COLUMN {c} TEXT DEFAULT ''")
+                except sqlite3.OperationalError: pass
+        conn.commit()
+
+with app.app_context():
+    init_db()
+    ensure_schema()
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5001, debug=True)
