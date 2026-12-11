@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Тренировки{% endblock %}
+{% block content %}
+<div class="dashboard">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h1>Тренировки</h1>
+        <div style="display: flex; gap: 8px;">
+            {% if current_user.role == 'coach' %}
+                <a href="{{ url_for('export_csv') }}" class="btn" style="background: #1565C0;">📥 Экспорт всех</a>
+            {% else %}
+                <a href="{{ url_for('export_csv') }}" class="btn" style="background: #1565C0;">📥 Экспорт</a>
+                <a href="{{ url_for('add_workout') }}" class="btn">➕ Добавить</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        {% if workouts %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            {% if current_user.role == 'coach' %}<th>Спортсмен</th>{% endif %}
+                            <th>Дата</th><th>Вид спорта</th><th>Тренировка</th><th>Км</th><th>Мин</th><th>Комментарий</th>
+                            {% if current_user.role == 'coach' %}<th>Оценка</th>{% endif %}
+                            {% if current_user.role == 'athlete' %}<th></th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for w in workouts %}
+                        {% set full_name = w.last_name ~ ' ' ~ w.first_name %}
+                        <tr>
+                            {% if current_user.role == 'coach' %}
+                            <td>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <div class="avatar avatar-sm" style="background: {{ full_name | avatar_gradient }}">{{ full_name | initials }}</div>
+                                    <span>{{ full_name }}</span>
+                                </div>
+                            </td>
+                            {% endif %}
+                            <td>{{ w.date }}</td>
+                            <td><span style="font-size: 12px; color: #666;">{{ w.sport or '—' }}</span></td>
+                            <td><strong>{{ w.style }}</strong></td>
+                            <td>{{ w.distance_km }}</td><td>{{ w.duration_min }}</td>
+                            <td class="comment-cell">{{ w.comment }}</td>
+
+                            {% if current_user.role == 'coach' %}
+                            <td style="min-width: 200px;">
+                                <form method="post" action="{{ url_for('review_workout', id=w.id) }}" style="display: flex; gap: 5px;">
+                                    <input type="text" name="coach_comment" value="{{ w.coach_comment or '' }}" placeholder="Отзыв..." style="padding: 4px; font-size: 13px; width: 100%; border: 1px solid #ccc; border-radius: 4px;">
+                                    <button type="submit" class="btn-icon" style="padding: 4px 8px;">💾</button>
+                                </form>
+                            </td>
+                            {% endif %}
+
+                            {% if current_user.role == 'athlete' %}
+                            <td class="actions">
+                                {% if w.coach_comment %}
+                                    <div style="font-size: 12px; color: #1565C0; margin-bottom: 4px; max-width: 150px; white-space: normal;">💬 {{ w.coach_comment }}</div>
+                                {% endif %}
+                                <div style="display: flex; gap: 4px;">
+                                    <a href="{{ url_for('edit_workout', id=w.id) }}" class="btn-icon">✎</a>
+                                    <form method="post" action="{{ url_for('delete_workout', id=w.id) }}" style="display:inline;" onsubmit="return confirm('Удалить тренировку?');">
+                                        <button type="submit" class="btn-icon btn-danger">✕</button>
+                                    </form>
+                                </div>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>Пока нет тренировок.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
