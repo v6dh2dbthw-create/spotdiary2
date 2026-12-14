@@ -32,13 +32,12 @@ WORKOUT_TYPES_BY_SPORT = {
 }
 
 AVATAR_GRADIENTS = [
-    "linear-gradient(135deg, #8E24AA 0%, #CE93D8 100%)",
-    "linear-gradient(135deg, #009688 0%, #4DB6AC 100%)",
-    "linear-gradient(135deg, #6A1B9A 0%, #26A69A 100%)",
-    "linear-gradient(135deg, #AB47BC 0%, #00897B 100%)",
-    "linear-gradient(135deg, #7B1FA2 0%, #80CBC4 100%)",
-    "linear-gradient(135deg, #4A148C 0%, #009688 100%)",
-    "linear-gradient(135deg, #BA68C8 0%, #00695C 100%)",
+    "linear-gradient(135deg, #FF7A18 0%, #FFB347 100%)",
+    "linear-gradient(135deg, #FF5E3A 0%, #FF9500 100%)",
+    "linear-gradient(135deg, #2C2C2E 0%, #636366 100%)",
+    "linear-gradient(135deg, #3A3A3C 0%, #8E8E93 100%)",
+    "linear-gradient(135deg, #FF7A18 0%, #E85D04 100%)",
+    "linear-gradient(135deg, #48484A 0%, #1C1C1E 100%)",
 ]
 
 @app.errorhandler(Exception)

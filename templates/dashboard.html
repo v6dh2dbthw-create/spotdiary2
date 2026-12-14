@@ -1,82 +1,11 @@
-{% extends "base.html" %}
-{% block title %}Главная{% endblock %}
-{% block content %}
-<div class="dashboard">
-    <div class="profile-header">
-        {% if current_user.photo %}
-            <img src="{{ current_user.photo }}" class="avatar avatar-lg" style="object-fit: cover;">
-        {% else %}
-            <div class="avatar avatar-lg" style="background: {{ current_user.name | avatar_gradient }}">
-                {{ current_user.name | initials }}
-            </div>
-        {% endif %}
-        <div>
-            <p style="color: #666; font-size: 14px; margin-bottom: 4px;">{{ "Тренер" if info.role == "coach" else "Спортсмен" }}</p>
-            <h1 style="margin: 0;">{{ info.name }}</h1>
-            <p style="color: #888; font-size: 13px; margin-top: 4px;">{{ info.email }}</p>
-        </div>
-    </div>
-
-    {% if info.role == 'athlete' %}
-        <!-- Трекер текущей недели -->
-        <div class="card">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <h2>🔥 Текущая неделя</h2>
-            </div>
-            <div class="week-tracker">
-                {% for day in week_days %}
-                <div class="day-col">
-                    <div class="day-circle {% if day.has_workout %}completed{% endif %} {% if day.is_today %}today{% endif %}">
-                        {% if day.has_workout %}✓{% endif %}
-                    </div>
-                    <span class="day-label {% if day.is_today %}today-label{% endif %}">{{ day.day_name }}</span>
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-
-        <!-- Столбчатая диаграмма активности -->
-        <div class="card chart-card">
-            <h2>📊 Активность за неделю (км)</h2>
-            <div class="chart-container" style="height: 200px;">
-                <canvas id="weekChart"></canvas>
-            </div>
-        </div>
-
-        <!-- Цель -->
-        <div class="card">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <h2>🎯 Цель на сезон</h2>
-                <a href="{{ url_for('set_goal') }}" class="btn-icon" style="font-size: 12px;">Изменить</a>
-            </div>
-            {% if goal %}
-                <div class="goal-progress">
-                    <div class="goal-numbers"><span>{{ goal.current }} / {{ goal.target }} км</span><span>{{ goal.percent }}%</span></div>
-                    <div class="progress-bar-bg"><div class="progress-bar-fill" style="width: {{ goal.percent }}%;"></div></div>
-                    <p class="goal-dates">Период: {{ goal.start }} — {{ goal.end }}</p>
-                </div>
-            {% else %}
-                <p>У вас пока нет цели. <a href="{{ url_for('set_goal') }}">Поставить цель</a></p>
-            {% endif %}
-        </div>
-    {% else %}
-        <!-- Блок тренера: Мои команды -->
-        <div class="card">
-            <h2>👥 Мои команды</h2>
-            {% if teams %}
-                <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
-                    {% for t in teams %}
-                        <a href="{{ url_for('team_detail', id=t.id) }}" style="text-decoration: none; display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #faf7fd; border-radius: 8px; color: var(--text); border: 1px solid #ede7f6;">
-                            <span style="font-weight: 600;">{{ t.name }}</span>
-                            <span style="font-size: 13px; color: var(--primary);">{{ t.members_count }} чел. →</span>
-                        </a>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <p>У вас пока нет команд. <a href="{{ url_for('teams') }}">Создать первую</a></p>
-            {% endif %}
+{% endif %}
         </div>
     {% endif %}
+
+    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <a href="{{ url_for('workouts') }}" class="btn">Тренировки</a>
+        <a href="{{ url_for('stats') }}" class="btn btn-secondary">Статистика</a>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -89,15 +18,27 @@
             datasets: [{
                 label: 'Км',
                 data: {{ chart_values | tojson }},
-                backgroundColor: '#8E24AA',
-                borderRadius: 6
+                backgroundColor: '#FF7A18',
+                hoverBackgroundColor: '#FF933E',
+                borderRadius: 8,
+                barThickness: 22
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             plugins: { legend: { display: false } },
-            scales: { y: { beginAtZero: true } }
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { color: '#9A9AA2', font: { size: 12, weight: '600' } }
+                },
+                y: {
+                    beginAtZero: true,
+                    grid: { color: 'rgba(255,255,255,0.06)' },
+                    ticks: { color: '#636369', font: { size: 11 } }
+                }
+            }
         }
     });
     {% endif %}

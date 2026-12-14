@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Редактировать' if action == 'edit' else 'Добавить' }}{% endblock %}
+{% block title %}{{ 'Редактировать' if action == 'edit' else 'Добавить' }} тренировку{% endblock %}
 {% block content %}
 <div class="auth-card">
     <h1>{{ 'Редактировать' if action == 'edit' else 'Новая' }} тренировка</h1>
     <form method="post">
         <label>Дата <input type="date" name="date" required value="{{ workout.date if workout else '' }}"></label>
-        
+
         <label>Вид спорта
             <select name="sport" id="sport-select" required>
                 {% for s in sports %}
@@ -13,16 +13,15 @@
                 {% endfor %}
             </select>
         </label>
-        
+
         <label>Тип тренировки
-            <select name="workout_type" id="type-select" required>
-            </select>
+            <select name="workout_type" id="type-select" required></select>
         </label>
 
         <label>Дистанция (км) <input type="number" step="0.1" min="0" name="distance_km" required value="{{ workout.distance_km if workout else '' }}"></label>
         <label>Длительность (мин) <input type="number" step="1" min="0" name="duration_min" required value="{{ workout.duration_min if workout else '' }}"></label>
         <label>Комментарий <textarea name="comment" rows="3">{{ workout.comment if workout else '' }}</textarea></label>
-        
+
         <button type="submit">Сохранить</button>
     </form>
     <p><a href="{{ url_for('workouts') }}">← Назад</a></p>
@@ -35,8 +34,7 @@
     const currentType = "{{ workout.style if workout else '' }}";
 
     function updateTypes() {
-        const sport = sportSelect.value;
-        const types = typesData[sport] || [];
+        const types = typesData[sportSelect.value] || [];
         typeSelect.innerHTML = '';
         types.forEach(t => {
             const opt = document.createElement('option');

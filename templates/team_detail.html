@@ -2,38 +2,39 @@
 {% block title %}{{ team.name }}{% endblock %}
 {% block content %}
 <div class="dashboard">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
         <div>
-            <h1 style="margin-bottom: 4px;">{{ team.name }}</h1>
-            <p style="font-size: 14px; color: #666;">Тренер: {{ team.coach_email }}</p>
+            <span class="badge badge-dark" style="margin-bottom: 6px;">Команда</span>
+            <h1 style="margin: 0;">{{ team.name }}</h1>
+            <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Тренер: {{ team.coach_email }}</p>
         </div>
-        <a href="{{ url_for('teams') }}" class="btn-icon">← Назад</a>
+        <a href="{{ url_for('teams') }}" class="btn-icon">←</a>
     </div>
 
     {% if is_owner %}
         <div class="card">
-            <h2>➕ Добавить спортсмена</h2>
-            <p style="font-size: 13px; color: #666; margin-bottom: 8px;">Введите email спортсмена.</p>
+            <h2>Добавить спортсмена</h2>
+            <p style="font-size: 13px; margin-bottom: 10px;">Введите email спортсмена.</p>
             <form method="post" action="{{ url_for('add_to_team', id=team.id) }}">
                 <label>Email
                     <input type="email" name="email" placeholder="email@example.com" required>
                 </label>
-                <div style="display: flex; justify-content: flex-end; margin-top: 4px;">
-                    <button type="submit" class="btn" style="width: auto; padding: 12px 32px; font-size: 16px;">Добавить</button>
+                <div style="display: flex; justify-content: flex-end;">
+                    <button type="submit">Добавить</button>
                 </div>
             </form>
         </div>
     {% endif %}
 
     <div class="card">
-        <h2>👥 Участники ({{ members|length }})</h2>
+        <h2>Состав ({{ members|length }})</h2>
         {% if members %}
             <div class="athlete-grid">
                 {% for m in members %}
                 {% set full_name = m.last_name ~ ' ' ~ m.first_name %}
                 <a href="{{ url_for('athlete_profile', id=m.id) }}" class="athlete-card">
                     {% if m.photo %}
-                        <img src="{{ m.photo }}" class="athlete-photo" style="object-fit: cover;">
+                        <img src="{{ m.photo }}" class="athlete-photo avatar">
                     {% else %}
                         <div class="athlete-photo avatar" style="background: {{ full_name | avatar_gradient }}">
                             {{ full_name | initials }}
@@ -45,15 +46,16 @@
                 {% endfor %}
             </div>
         {% else %}
-            <p style="margin-top: 8px;">В команде пока нет спортсменов.</p>
+            <p>В команде пока нет спортсменов.</p>
         {% endif %}
     </div>
 
     {% if is_owner %}
-        <div class="card" style="border-left: 4px solid #C62828; margin-top: 20px;">
-            <h2 style="color: #C62828;">⚠️ Опасная зона</h2>
+        <div class="card" style="border-color: rgba(255,69,58,0.3);">
+            <h2 style="color: var(--red);">Опасная зона</h2>
+            <p style="margin-bottom: 12px;">Удаление команды не удалит аккаунты спортсменов.</p>
             <form method="post" action="{{ url_for('delete_team', id=team.id) }}" onsubmit="return confirm('Удалить команду?');">
-                <button type="submit" class="btn" style="background: #C62828;">Удалить команду</button>
+                <button type="submit" style="background: var(--red-bg); color: var(--red); box-shadow: none; border: 1px solid rgba(255,69,58,0.3);">Удалить команду</button>
             </form>
         </div>
     {% endif %}

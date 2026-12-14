@@ -4,21 +4,14 @@
 <div class="auth-card">
     <h1>Цель на сезон</h1>
     <form method="post">
-        <label>Целевой километраж (км)
-            <input type="number" step="1" min="1" name="target_km" required value="{{ goal.target_km if goal else '1000' }}">
-        </label>
-        <label>Дата начала
-            <input type="date" name="start_date" required value="{{ goal.start_date if goal else '' }}">
-        </label>
-        <label>Дата окончания
-            <input type="date" name="end_date" required value="{{ goal.end_date if goal else '' }}">
-        </label>
-        <button type="submit" name="action" value="save">Сохранить цель</button>
-        
+        <label>Километраж (км) <input type="number" step="1" min="1" name="target_km" required value="{{ goal.target_km if goal else '1000' }}"></label>
+        <label>Начало <input type="date" name="start_date" required value="{{ goal.start_date if goal else '' }}"></label>
+        <label>Окончание <input type="date" name="end_date" required value="{{ goal.end_date if goal else '' }}"></label>
+        <button type="submit" name="action" value="save">Сохранить</button>
         {% if goal %}
-            <button type="submit" name="action" value="delete" style="background: #C62828; margin-top: 8px;" onclick="return confirm('Удалить цель?');">Удалить цель</button>
+            <button type="submit" name="action" value="delete" style="background: var(--red-bg); color: var(--red); box-shadow: none; border: 1px solid rgba(255,69,58,0.3); margin-top: 10px;" onclick="return confirm('Удалить цель?');">Удалить</button>
         {% endif %}
     </form>
-    <p><a href="{{ url_for('dashboard') }}">← Назад на главную</a></p>
+    <p><a href="{{ url_for('dashboard') }}">← Назад</a></p>
 </div>
 {% endblock %}

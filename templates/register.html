@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Регистрация{% endblock %}
+{% block title %}Регистрация — Дневник{% endblock %}
 {% block content %}
 <div class="auth-card">
     <h1>Регистрация</h1>
@@ -12,16 +12,14 @@
                 <option value="coach">Тренер</option>
             </select>
         </label>
-        
+
         <fieldset id="athlete-fields">
             <legend>Личные данные</legend>
             <label>Фамилия <input type="text" name="last_name" required></label>
             <label>Имя <input type="text" name="first_name" required></label>
             <label>Отчество <input type="text" name="middle_name"></label>
             <label>Дата рождения
-                <input type="text" name="birth_date" id="birth-date"
-                       placeholder="ДД.ММ.ГГГГ" maxlength="10"
-                       inputmode="numeric" autocomplete="off">
+                <input type="text" name="birth_date" id="birth-date" placeholder="ДД.ММ.ГГГГ" maxlength="10" inputmode="numeric" autocomplete="off">
             </label>
             <div id="sport-field">
                 <label>Вид спорта
@@ -34,19 +32,17 @@
                 </label>
             </div>
         </fieldset>
-        
+
         <button type="submit">Создать аккаунт</button>
     </form>
     <p>Уже есть аккаунт? <a href="{{ url_for('login') }}">Войти</a></p>
 </div>
 <script>
-// Показ/скрытие поля "Вид спорта" в зависимости от роли
 const sel = document.getElementById('role-select');
 const sportField = document.getElementById('sport-field');
 function toggle() { sportField.style.display = sel.value === 'athlete' ? 'block' : 'none'; }
 sel.addEventListener('change', toggle); toggle();
 
-// Маска даты: пользователь вводит 8 цифр → 12.12.2004
 const dateInput = document.getElementById('birth-date');
 dateInput.addEventListener('input', function() {
     let digits = this.value.replace(/\D/g, '').slice(0, 8);

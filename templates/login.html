@@ -1,17 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Вход — Спортивный дневник{% endblock %}
+{% block title %}Вход — Дневник{% endblock %}
 {% block content %}
 <div class="auth-card">
     <h1>Вход</h1>
     <form method="post">
-        <label>Email
-            <input type="email" name="email" required autofocus
-                   autocomplete="email">
-        </label>
-        <label>Пароль
-            <input type="password" name="password" required
-                   autocomplete="current-password">
-        </label>
+        <label>Email <input type="email" name="email" required autofocus autocomplete="email"></label>
+        <label>Пароль <input type="password" name="password" required autocomplete="current-password"></label>
         <button type="submit">Войти</button>
     </form>
     <p>Нет аккаунта? <a href="{{ url_for('register') }}">Зарегистрироваться</a></p>
