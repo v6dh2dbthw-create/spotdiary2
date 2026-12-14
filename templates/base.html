@@ -30,16 +30,55 @@
             </div>
         {% endif %}
     {% endwith %}
-    
+
     <main>{% block content %}{% endblock %}</main>
 
     {% if current_user.is_authenticated %}
     <nav class="bottom-nav">
-        <a href="{{ url_for('dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}"><span class="nav-icon">🏠</span><span class="nav-label">Главная</span></a>
-        <a href="{{ url_for('workouts') }}" class="nav-item {% if request.endpoint in ['workouts', 'add_workout', 'edit_workout'] %}active{% endif %}"><span class="nav-icon">🎿</span><span class="nav-label">Тренировки</span></a>
-        <a href="{{ url_for('teams') }}" class="nav-item {% if request.endpoint in ['teams', 'team_detail'] %}active{% endif %}"><span class="nav-icon">👥</span><span class="nav-label">Команды</span></a>
-        <a href="{{ url_for('stats') }}" class="nav-item {% if request.endpoint == 'stats' %}active{% endif %}"><span class="nav-icon">📊</span><span class="nav-label">Статистика</span></a>
+        <a href="{{ url_for('dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
+            <span class="nav-icon">🏠</span><span class="nav-label">Главная</span>
+        </a>
+        <a href="{{ url_for('workouts') }}" class="nav-item {% if request.endpoint in ['workouts', 'add_workout', 'edit_workout'] %}active{% endif %}">
+            <span class="nav-icon">🎿</span><span class="nav-label">Тренировки</span>
+        </a>
+        <a href="{{ url_for('teams') }}" class="nav-item {% if request.endpoint in ['teams', 'team_detail'] %}active{% endif %}">
+            <span class="nav-icon">👥</span><span class="nav-label">Команды</span>
+        </a>
+        <a href="{{ url_for('stats') }}" class="nav-item {% if request.endpoint == 'stats' %}active{% endif %}">
+            <span class="nav-icon">📊</span><span class="nav-label">Статистика</span>
+        </a>
     </nav>
     {% endif %}
+
+    <script>
+        // Регистрируем Service Worker из корня /sw.js
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js', { scope: '/' })
+                    .then(reg => console.log('Офлайн-режим активен:', reg.scope))
+                    .catch(err => console.log('Ошибка SW:', err));
+            });
+        }
+
+        // Баннер при пропадании интернета
+        function showOfflineBanner() {
+            if (!document.getElementById('offline-banner')) {
+                const banner = document.createElement('div');
+                banner.id = 'offline-banner';
+                banner.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#C62828;color:white;text-align:center;padding:10px;z-index:9999;font-weight:bold;font-size:14px;';
+                banner.innerText = '📴 Вы офлайн. Показаны сохранённые данные.';
+                document.body.prepend(banner);
+            }
+        }
+
+        function hideOfflineBanner() {
+            const banner = document.getElementById('offline-banner');
+            if (banner) banner.remove();
+        }
+
+        window.addEventListener('offline', showOfflineBanner);
+        window.addEventListener('online', hideOfflineBanner);
+        if (!navigator.onLine) showOfflineBanner();
+    </script>
 </body>
 </html>
