@@ -80,5 +80,5 @@
         window.addEventListener('online', hideOfflineBanner);
         if (!navigator.onLine) showOfflineBanner();
     </script>
-</body>
+<body class="{% if current_user.is_authenticated %}auth-body{% else %}guest-body{% endif %}">
 </html>
