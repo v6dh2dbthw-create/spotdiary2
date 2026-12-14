@@ -1,4 +1,82 @@
-{% endif %}
+{% extends "base.html" %}
+{% block title %}Главная — Дневник{% endblock %}
+{% block content %}
+<div class="dashboard">
+    <div class="profile-header">
+        {% if current_user.photo %}
+            <img src="{{ current_user.photo }}" class="avatar avatar-lg">
+        {% else %}
+            <div class="avatar avatar-lg" style="background: {{ current_user.name | avatar_gradient }}">
+                {{ current_user.name | initials }}
+            </div>
+        {% endif %}
+        <div>
+            <span class="badge {{ 'badge-blue' if info.role == 'coach' else 'badge-green' }}">
+                {{ "Тренер" if info.role == "coach" else "Спортсмен" }}
+            </span>
+            <h1 style="margin-top: 6px;">{{ info.name }}</h1>
+            <div class="profile-meta">{{ info.email }}</div>
+        </div>
+    </div>
+
+    {% if info.role == 'athlete' %}
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2 style="margin: 0; padding: 0; border: none;">Эта неделя</h2>
+                <span class="badge badge-dark">Пн — Вс</span>
+            </div>
+            <div class="week-tracker">
+                {% for day in week_days %}
+                <div class="day-col">
+                    <div class="day-circle {% if day.has_workout %}completed{% endif %} {% if day.is_today %}today{% endif %}">
+                        {% if day.has_workout %}✓{% endif %}
+                    </div>
+                    <span class="day-label {% if day.is_today %}today-label{% endif %}">{{ day.day_name }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card chart-card">
+            <h2>Объём по дням (км)</h2>
+            <div class="chart-container">
+                <canvas id="weekChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h2 style="margin: 0; padding: 0; border: none;">Цель на сезон</h2>
+                <a href="{{ url_for('set_goal') }}" class="btn-icon" title="Изменить">✎</a>
+            </div>
+            {% if goal %}
+                <div class="goal-progress">
+                    <div class="goal-numbers">
+                        <span>{{ goal.current }} / {{ goal.target }} км</span>
+                        <span style="color: var(--primary);">{{ goal.percent }}%</span>
+                    </div>
+                    <div class="progress-bar-bg"><div class="progress-bar-fill" style="width: {{ goal.percent }}%;"></div></div>
+                    <p class="goal-dates">Период: {{ goal.start }} — {{ goal.end }}</p>
+                </div>
+            {% else %}
+                <p>Цель пока не задана. <a href="{{ url_for('set_goal') }}" style="color: var(--primary); text-decoration: none; font-weight: 600;">Поставить цель</a></p>
+            {% endif %}
+        </div>
+    {% else %}
+        <div class="card">
+            <h2>Мои команды</h2>
+            {% if teams %}
+                <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;">
+                    {% for t in teams %}
+                        <a href="{{ url_for('team_detail', id=t.id) }}" style="text-decoration: none; display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: var(--surface); border-radius: 16px; color: var(--text); border: 1px solid var(--border);">
+                            <span style="font-weight: 700;">{{ t.name }}</span>
+                            <span class="badge badge-dark">{{ t.members_count }} чел. →</span>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p>У вас пока нет команд. <a href="{{ url_for('teams') }}" style="color: var(--primary); text-decoration: none; font-weight: 600;">Создать первую</a></p>
+            {% endif %}
         </div>
     {% endif %}
 
